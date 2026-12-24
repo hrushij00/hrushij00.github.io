@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as c from './core.mjs';
-import { demoCrew, EVENTS } from './data.mjs';
+import { demoCrew, EVENTS, upgrade, STOCK } from './data.mjs';
 
 const byName = (crew, n) => crew.festival.artists.find((a) => a.name === n);
 const names = (l) => l.map((x) => x.name);
@@ -122,4 +122,38 @@ test('hostile or broken links are rejected or stripped', async () => {
   assert.equal(ok.festival.t, 0);
   assert.equal(ok.festival.artists.at(-1).start, null);
   assert.ok(!ok.festival.artists.some((a) => a.id === 'constructor'));
+});
+
+test('full Coachella lineup: every act once, on its day', () => {
+  const a = EVENTS[0].artists();
+  const count = (d) => a.filter((x) => x.day === d).length;
+  assert.deepEqual([count('Friday'), count('Saturday'), count('Sunday')], [55, 52, 49]);
+  assert.equal(new Set(a.map((x) => x.id)).size, 156);
+});
+
+test('crews with the old partial lineup get the full one and keep picks and set times', () => {
+  const old = demoCrew();
+  old.festival = {
+    name: EVENTS[0].name, t: 50,
+    note: 'Partial lineup from press coverage; check names and days against coachella.com. Set times are not out yet.',
+    artists: c.applyLineup([], c.parseLineup('Friday\nZara Larsson | Main | 7:00pm-8:00pm\nMadonna').rows),
+  };
+  old.members['m-you'].picks = { 'a-madonna': 2 };
+  const up = upgrade(old);
+  assert.equal(up.festival.artists.length, 156);
+  assert.equal(byName(up, 'Zara Larsson').start, 1140);
+  assert.ok(up.festival.artists.some((x) => x.id === 'a-madonna'));
+  assert.deepEqual(upgrade(up), up);
+  assert.deepEqual(c.merge(up, old).festival, up.festival);
+});
+
+test('an unchanged stock lineup travels as a key, an edited one in full', async () => {
+  const crew = { ...demoCrew(), meets: {} };
+  crew.festival = { ...crew.festival, artists: EVENTS[0].artists() };
+  const link = await c.encode(crew, STOCK);
+  assert.ok(link.length < 1000, `${link.length}`);
+  assert.deepEqual(await c.decode(link, STOCK), c.clean(crew));
+  await assert.rejects(c.decode(link, {}));
+  crew.festival.artists[0].stage = 'Main';
+  assert.deepEqual(await c.decode(await c.encode(crew, STOCK), STOCK), c.clean(crew));
 });
