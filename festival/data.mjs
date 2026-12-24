@@ -2,49 +2,191 @@ import { applyLineup, parseLineup, MUST, WANT } from './core.mjs';
 
 const lineup = (text) => applyLineup([], parseLineup(text).rows);
 
-// Announced names gathered from press coverage in Nov 2026, NOT the full poster (~160 acts).
-// Paste the rest in through Crew > Update lineup, or add it here.
+// Artists and days from the lineup feed behind coachella.com/lineup, read 24 Dec 2026.
+// Both weekends have the same bill. The feed's set times are still placeholders, so none are used.
+// Headliners first, then alphabetical.
 const COACHELLA = `
 Friday
 Dua Lipa
+Daddy Yankee
 Madonna
-Zara Larsson
-Steve Lacy
+American Football
+Angine De Poitrine
+Anni Noya
+ATARASHII GAKKO!
+Bea Miller
+Bella Kay
+CHRIS STASSY presents LINGER AV
+Close Friends Only
+Diljit Dosanjh
+Disco Dom
+Drain Gang
+Eli
+Fetty Wap
+Franky Rizardo
+Gang of Youths
+Giorgio Moroder
+Haute & Freddy
+Jackie Hollander
+Jacob Lusk
+Jamback x Marsolo
 JISOO
 Kehlani
+Kelela
+La Dispute
+Las Petunias
+LEENALCHI
 Leon Thomas
-Diljit Dosanjh
+Love Spells
+mary in the junkyard
+Mike D 5D
+Milo J
+MPH
+Nettspend
+Nirosta Steel
+Obskür
 Peggy Gou
-Giorgio Moroder
+Pinegrove
+Rafael
+Ragie Ban
+SG Lewis
+Snow Strippers
 Social Distortion
+Solid Grooves
+Steve Lacy
+The Damned
+The Hellp
+The Womack Sisters
+This Is Lorelei
+Vintage Culture
+Violet Grohl
+xaviersobased
+Zara Larsson
 Saturday
 Tame Impala
-Phoebe Bridgers
-Weezer
-Tiësto
-Martin Garrix
-Role Model
-Adéla
-Måneskin
-Robyn
+ADÉLA
+Apollonia
+Bad Gyal
+Barry Can't Swim
+Basement
+Bassvictim
+Beltran
+Boy Harsher
+Brutalismus 3000
+Charlotte de Witte
+Cloonee
+Dream Boat
+ear
+Enigma
+First Day Back
+Getdown Services
+Good Neighbours
+Jimi Jules
+KI/KI
+Kolter x Sidney Charles
+La Texana
+Leon Bridges
+Los Pibes Chorros
+LuSiD
 Magdalena Bay
+Måneskin
+Mariah the Scientist
+Martin Garrix
+Mathame
+Murda Beatz
+NCT
+no na
+Odeal
+OMRI.
+Phoebe Bridgers
+Robyn
+Role Model
+rommulas
+SB19
+Solomun
+Tiësto
+Tiffany Day
+Twin Tribes
+Twisted Teens
+underscores
+Underworld
+Vandelux
+Villanelle
+Volkoder
+Weezer
+Zimmer90
 Sunday
 SZA
-Don Toliver
-Dom Dolla
-Kygo
-The Neighbourhood
+Adam Ten
+After
+AKRIILA
+Amelie Lens x Sara Landry
+Ayra Starr
+BABYMONSTER
 Becky G
-Tove Lo
+BOLO
+Boris Brejcha
+Caroline Polachek
+Chanel Beads
+Chase & Status
+ChaseWest
+Dinner Party
+DJ Habibeats
+DOM DOLLA
+Don Toliver
 Empire of the Sun
+EsDeeKid
+Fat Dog
+Florence Road
+Four Tet
+Freddie Gibbs
+Genesis Owusu
+Jakob Nowell and THE CASTLE
+Jazzy
 Jorja Smith
+Joshua Slone
+Julia Wolf
+Klave Efectiva
+Kygo
+Lambrini Girls
+Marten Lou x Alex Wann
+MUNA
+Odd Mob
+Omar+
+Pennywise
+Remi Wolf
+Shygirl
+Silva Bumpa
+Talón
+The Avalanches
+The Mainliners
+The Neighbourhood
+Tove Lo
+TUL8TE
+Victoria Monét
+Zack Fox
 `;
-const note = 'Partial lineup from press coverage; check names and days against coachella.com. Set times are not out yet.';
+const note = 'Lineup from coachella.com, Dec 24, 2026. Set times are not out yet.';
+// Crews started before the full lineup was added still carry this note.
+const OLD_NOTE = 'Partial lineup from press coverage; check names and days against coachella.com. Set times are not out yet.';
 
 export const EVENTS = [
   { key: 'coachella-w1', name: 'Coachella 2027, weekend 1 (Apr 9–11)', note, artists: () => lineup(COACHELLA) },
   { key: 'coachella-w2', name: 'Coachella 2027, weekend 2 (Apr 16–18)', note, artists: () => lineup(COACHELLA) },
 ];
+
+// Links refer to this by key. If the lineup changes, add a new key and keep this one,
+// or links already sent will stop opening.
+export const STOCK = { 'coachella-2027-dec': lineup(COACHELLA) };
+
+/** Give a crew that started with the partial lineup the full one, keeping its picks. */
+export function upgrade(crew) {
+  const f = crew.festival;
+  if (f.note !== OLD_NOTE || !EVENTS.some((e) => e.name === f.name)) return crew;
+  const artists = applyLineup(f.artists, parseLineup(COACHELLA).rows);
+  // One tick newer than the old copy: every phone gets the same result, and real edits still win.
+  return { ...crew, festival: { ...f, artists, note, t: f.t + 1 } };
+}
 
 /** Invented festival, artists and friends, so every feature can be seen before real set times exist. */
 export function demoCrew() {

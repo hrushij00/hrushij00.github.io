@@ -1,5 +1,6 @@
 import * as core from './core.mjs';
-import { EVENTS, demoCrew } from './data.mjs';
+import { EVENTS, demoCrew, upgrade, STOCK } from './data.mjs';
+import { scene, vine } from './art.mjs';
 
 const { fmt, WANT, MUST } = core;
 const root = document.getElementById('app');
@@ -8,6 +9,7 @@ const root = document.getElementById('app');
 const KEY = 'meet-at-the-set';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* start fresh */ }
+for (const s of Object.values(saved)) s.crew = upgrade(s.crew);
 const persist = () => {
   try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { toast("Couldn't save on this phone. Send your link so nothing is lost."); }
 };
@@ -52,11 +54,15 @@ function toast(text) {
   toastTimer = setTimeout(() => { el.textContent = ''; }, 4000);
 }
 
+/** The sunset header every screen shares. */
+const banner = (small, title, ...extra) => h('header', { class: 'banner' }, scene(),
+  h('div', { class: 'banner-text' }, small && h('p', {}, small), h('h1', {}, title), h('div', { class: 'stripe' }), ...extra), vine());
+
 // ---------- sharing ----------
 async function share() {
   const e = entry();
   const sent = JSON.stringify(e.crew);
-  const url = `${location.origin}${location.pathname}#c=${await core.encode(e.crew)}`;
+  const url = `${location.origin}${location.pathname}#c=${await core.encode(e.crew, STOCK)}`;
   try {
     if (navigator.share) await navigator.share({ title: `${e.crew.name}: ${e.crew.festival.name}`, url });
     else { await navigator.clipboard.writeText(url); toast('Link copied. Paste it in your group chat.'); }
@@ -74,7 +80,7 @@ async function openLink() {
   if (!code) return;
   history.replaceState(null, '', location.pathname);
   let incoming;
-  try { incoming = await core.decode(code); } catch {
+  try { incoming = upgrade(await core.decode(code, STOCK)); } catch {
     toast('That link is broken or cut short. Ask for it again.');
     return;
   }
@@ -114,8 +120,7 @@ const joinScreen = () => {
   const c = ui.joining;
   const people = Object.values(c.members);
   return h('div', { class: 'stack' },
-    h('p', { class: 'dim' }, c.festival.name),
-    h('h1', {}, `Join ${c.name}`),
+    banner(c.festival.name, `Join ${c.name}`),
     h('p', {}, `${plural(people.length, 'person').replace('persons', 'people')} in so far: ${people.map((m) => m.name).join(', ')}`),
     h('form', { class: 'card stack', onsubmit: (e) => { e.preventDefault(); join(); } },
       h('label', {}, 'Your name', h('input', { id: 'join-name', maxlength: 40, autocomplete: 'given-name' })),
@@ -145,8 +150,8 @@ const startScreen = () => {
   const custom = h('label', { hidden: true }, 'Festival name', h('input', { name: 'custom', maxlength: 80 }));
   const crews = Object.values(saved);
   return h('div', { class: 'stack' },
-    h('h1', {}, 'Meet at the Set'),
-    h('p', {}, 'Pick who you want to see, find out who else is going, and agree where to meet.'),
+    banner(null, 'Meet at the Set'),
+    h('p', { class: 'lead' }, 'Pick who you want to see, find out who else is going, and agree where to meet.'),
     crews.length > 0 && h('div', { class: 'section stack' }, h('h2', {}, 'Your crews'),
       crews.map((s) => button(`${s.crew.name} · ${s.crew.festival.name}`, () => { ui.crewId = s.crew.id; ui.day = null; ui.tab = 'lineup'; render(); }))),
     h('form', { class: 'card stack section', onsubmit: create },
@@ -157,7 +162,8 @@ const startScreen = () => {
       h('label', {}, 'Crew name', h('input', { name: 'crew', maxlength: 60 })),
       h('label', {}, 'Your name', h('input', { name: 'you', maxlength: 40, autocomplete: 'given-name' })),
       h('button', { class: 'primary' }, 'Start the crew')),
-    !saved['c-demo'] && button('Look around a demo crew', () => { open(demoCrew(), 'm-you', false); ui.tab = 'groups'; render(); }, 'link'));
+    !saved['c-demo'] && button('Look around a demo crew', () => { open(demoCrew(), 'm-you', false); ui.tab = 'groups'; render(); }, 'link'),
+    h('p', { class: 'dim', style: 'text-align:center' }, 'A fan-made planner. Not affiliated with Coachella or Goldenvoice.'));
 };
 
 // ---------- tabs ----------
@@ -320,7 +326,7 @@ const crewTab = () => [h('div', { class: 'stack section' },
 const TABS = { lineup: ['Lineup', lineupTab], groups: ['Groups', groupsTab], plan: ['My plan', planTab], crew: ['Crew', crewTab] };
 
 const crewScreen = () => [
-  h('div', { class: 'row' }, h('div', { class: 'grow' }, h('p', { class: 'dim' }, crew().festival.name), h('h1', {}, crew().name)),
+  banner(crew().festival.name, crew().name,
     button('All crews', () => { ui.crewId = null; ui.importing = null; render(); }, 'link')),
   entry().unsent && ui.tab !== 'crew' && h('div', { class: 'warn unsent' }, "Your crew hasn't seen your latest changes.", button('Send', share)),
   ...TABS[ui.tab][1](),

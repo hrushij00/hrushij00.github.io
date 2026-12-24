@@ -245,16 +245,28 @@ export function merge(a, b) {
 const pipe = async (bytes, stream) =>
   new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 
-export async function encode(crew) {
-  const z = await pipe(new TextEncoder().encode(JSON.stringify(crew)), new CompressionStream('deflate-raw'));
+/**
+ * `stock` maps a key to a lineup every copy of the app already has. A crew using one
+ * unchanged sends the key instead of the artists, which keeps links short enough for chat apps.
+ */
+export async function encode(crew, stock = {}) {
+  const mine = JSON.stringify(crew.festival.artists);
+  const use = Object.keys(stock).find((k) => JSON.stringify(stock[k]) === mine);
+  const out = use ? { ...crew, festival: { ...crew.festival, artists: undefined, use } } : crew;
+  const z = await pipe(new TextEncoder().encode(JSON.stringify(out)), new CompressionStream('deflate-raw'));
   let s = '';
   for (const b of z) s += String.fromCharCode(b);
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export async function decode(code) {
+export async function decode(code, stock = {}) {
   if (code.length > 200000) throw new Error('Link too long');
   const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
   const json = await pipe(Uint8Array.from(bin, (c) => c.charCodeAt(0)), new DecompressionStream('deflate-raw'));
-  return clean(JSON.parse(new TextDecoder().decode(json)));
+  const x = JSON.parse(new TextDecoder().decode(json));
+  if (x?.festival?.use) {
+    if (!Object.hasOwn(stock, x.festival.use)) throw new Error('Unknown lineup');
+    x.festival.artists = stock[x.festival.use];
+  }
+  return clean(x);
 }

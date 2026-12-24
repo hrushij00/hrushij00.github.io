@@ -1,6 +1,7 @@
 // Festival signal is bad: use the network when it answers quickly, otherwise the saved copy.
 const CACHE = 'meet-at-the-set';
-const FILES = ['./', 'style.css', 'app.mjs', 'core.mjs', 'data.mjs'];
+const FILES = ['./', 'style.css', 'app.mjs', 'core.mjs', 'data.mjs', 'art.mjs',
+  'fonts/gupter-latin-700-normal.woff2', 'fonts/figtree-latin-wght-normal.woff2', 'fonts/figtree-latin-ext-wght-normal.woff2'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))));
 self.addEventListener('fetch', (e) => {
